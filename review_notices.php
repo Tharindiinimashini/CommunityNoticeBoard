@@ -30,8 +30,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_notice'])) {
         // The expiry date is in the past, so do not save the notice
         $error = "Expiry date cannot be in the past.";
     } else {
-        $stmt = mysqli_prepare($conn, "INSERT INTO notices (title, description, category, priority, status, submitted_by, exp_date) VALUES (?, ?, ?, ?, 'Pending', ?, ?)");
-        mysqli_stmt_bind_param($stmt, "ssssss", $title, $description, $category, $priority, $_SESSION['username'], $expiry);
+        // Notices added by the admin are published straight away
+        $stmt = mysqli_prepare($conn, "INSERT INTO notices (title, description, category, priority, status, submitted_by, pub_date, exp_date) VALUES (?, ?, ?, ?, 'Published', ?, ?, ?)");
+        mysqli_stmt_bind_param($stmt, "sssssss", $title, $description, $category, $priority, $_SESSION['username'], $today, $expiry);
         mysqli_stmt_execute($stmt);
         header("Location: review_notices.php");
         exit;
@@ -57,15 +58,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['publish_notice'])) {
     }
 }
 
-// Handle approve / reject / delete actions
+// Handle reject (the admin must give a reason, which staff can see)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reject_notice'])) {
+    $id = (int) $_POST['id'];
+    $reason = trim($_POST['reason']);
+
+    if ($reason == '') {
+        $error = "Please give a reason for rejecting the notice.";
+    } else {
+        $stmt = mysqli_prepare($conn, "UPDATE notices SET status='Rejected', rejection_reason=? WHERE id=?");
+        mysqli_stmt_bind_param($stmt, "si", $reason, $id);
+        mysqli_stmt_execute($stmt);
+        header("Location: review_notices.php");
+        exit;
+    }
+}
+
+// Handle approve / delete actions
 if (isset($_GET['action']) && isset($_GET['id'])) {
     $id = (int) $_GET['id'];
     $action = $_GET['action'];
 
     if ($action === 'approve') {
         mysqli_query($conn, "UPDATE notices SET status='Approved' WHERE id=$id");
-    } elseif ($action === 'reject') {
-        mysqli_query($conn, "UPDATE notices SET status='Rejected' WHERE id=$id");
     } elseif ($action === 'delete') {
         mysqli_query($conn, "DELETE FROM notices WHERE id=$id");
     }
@@ -107,127 +122,26 @@ $counts['Published'] = count($published);
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Notice Approval &amp; Publishing - Faculty Notice Board</title>
-<style>
-  :root{
-    --bg:#EFF5FB;
-    --card:#FFFFFF;
-    --ink:#1B3A57;
-    --ink-soft:#4A6C8C;
-    --ink-faint:#8FA9C4;
-    --accent:#5B8DBE;
-    --accent-hover:#4574A0;
-    --accent-light:#E1ECF7;
-    --urgent:#C0522D;
-    --urgent-light:#FBEAE3;
-    --border:#AFC9E3;
-  }
-  *{ box-sizing:border-box; }
-  body{ font-family:'Segoe UI', Arial, sans-serif; background:var(--bg); margin:0; color:var(--ink); }
-  header{
-    background:var(--card);
-    padding:16px 28px;
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-  }
-  header h1{ font-size:18px; margin:0; color:var(--ink); font-weight:700; }
-  header span{ font-size:13px; color:var(--ink-soft); }
-  header a{ color:var(--accent); text-decoration:none; font-size:13px; margin-left:16px; font-weight:600; }
-  header a:hover{ text-decoration:underline; }
-
-  .container{ max-width:960px; margin:0 auto; padding:32px 24px 60px 24px; }
-
-  .stats{ display:flex; gap:14px; margin-bottom:28px; flex-wrap:wrap; }
-  .stat-box{
-    flex:1;
-    min-width:120px;
-    background:var(--card);
-    border:1px solid var(--border);
-    border-radius:16px;
-    padding:16px;
-    text-align:center;
-    box-shadow:0 4px 18px rgba(23,59,87,0.06);
-  }
-  .stat-box .num{ font-size:24px; font-weight:700; color:var(--ink); }
-  .stat-box .label{ font-size:12px; color:var(--ink-faint); margin-top:4px; }
-
-  .card{
-    background:var(--card);
-    border:1px solid var(--border);
-    border-radius:18px;
-    padding:22px;
-    margin-bottom:24px;
-    box-shadow:0 4px 18px rgba(23,59,87,0.07);
-  }
-  .card h2{ font-size:16px; margin-top:0; color:var(--ink); font-weight:700; }
-
-  input[type=text], input[type=date], select, textarea{
-    width:100%;
-    padding:11px 14px;
-    margin-bottom:12px;
-    border:1px solid var(--border);
-    border-radius:10px;
-    box-sizing:border-box;
-    font-size:14px;
-    font-family:inherit;
-    color:var(--ink);
-    background:var(--card);
-  }
-  textarea{ min-height:70px; resize:vertical; }
-  label{ display:block; font-size:13px; color:var(--ink-soft); margin-bottom:6px; }
-  .error-box{ background:var(--urgent-light); color:var(--urgent); padding:12px 16px; border-radius:10px; font-size:13.5px; font-weight:600; margin-bottom:24px; }
-  .publish-form input[type=date]{ width:auto; margin:0 8px 0 0; padding:8px 10px; font-size:13px; }
-  .form-row{ display:flex; gap:12px; }
-  .form-row > div{ flex:1; }
-
-  button, .btn{
-    background:var(--accent);
-    color:#fff;
-    border:none;
-    padding:10px 18px;
-    border-radius:10px;
-    cursor:pointer;
-    font-size:13px;
-    font-weight:600;
-    text-decoration:none;
-    display:inline-block;
-  }
-  button:hover, .btn:hover{ background:var(--accent-hover); }
-  .btn-reject{ background:var(--urgent); }
-  .btn-reject:hover{ background:#a24425; }
-  .btn-secondary{ background:var(--ink-faint); }
-  .btn-secondary:hover{ background:var(--ink-soft); }
-
-  table{ width:100%; border-collapse:collapse; font-size:13px; }
-  th, td{ text-align:left; padding:12px 8px; vertical-align:top; }
-  th{ color:var(--ink-faint); font-size:12px; font-weight:600; }
-  .tag{ display:inline-block; background:var(--accent-light); color:var(--accent); padding:3px 10px; border-radius:12px; font-size:11px; font-weight:600; margin-right:4px; }
-  .actions a{ margin-right:6px; }
-  .empty{ color:var(--ink-faint); font-size:13px; padding:10px 0; }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<header>
-  <h1>Faculty Notice Board — Notice Approval &amp; Publishing</h1>
-  <div>
-    <span>Welcome, <?php echo htmlspecialchars($_SESSION['username']); ?></span>
-    <a href="admin_dashboard.php">Dashboard</a>
-    <a href="manage_users.php">Manage Users</a>
-    <a href="archive.php">Archive</a>
-    <a href="acknowledgment_report.php">Acknowledgment Report</a>
-    <a href="login.php?logout=1">Log out</a>
-  </div>
-</header>
+<?php $active = 'review'; include 'header.php'; ?>
 
 <div class="container">
 
+  <div class="page-head">
+    <h1>Notice Approval &amp; Publishing</h1>
+    <p>Review submissions, approve or reject them, and publish notices to the board.</p>
+  </div>
+
   <div class="stats">
-    <div class="stat-box"><div class="num"><?php echo $counts['Pending']; ?></div><div class="label">Pending</div></div>
-    <div class="stat-box"><div class="num"><?php echo $counts['Approved']; ?></div><div class="label">Approved</div></div>
-    <div class="stat-box"><div class="num"><?php echo $counts['Published']; ?></div><div class="label">Published</div></div>
-    <div class="stat-box"><div class="num"><?php echo $counts['Rejected']; ?></div><div class="label">Rejected</div></div>
+    <div class="stat-box s-pending"><div class="num"><?php echo $counts['Pending']; ?></div><div class="label">Pending</div></div>
+    <div class="stat-box s-approved"><div class="num"><?php echo $counts['Approved']; ?></div><div class="label">Approved</div></div>
+    <div class="stat-box s-published"><div class="num"><?php echo $counts['Published']; ?></div><div class="label">Published</div></div>
+    <div class="stat-box s-rejected"><div class="num"><?php echo $counts['Rejected']; ?></div><div class="label">Rejected</div></div>
   </div>
 
   <?php if ($error != ''): ?>
@@ -236,6 +150,7 @@ $counts['Published'] = count($published);
 
   <div class="card">
     <h2>Add a Notice</h2>
+    <p class="hint" style="margin:0 0 16px 0;">Notices added here are published straight away.</p>
     <form method="POST" action="review_notices.php">
       <input type="text" name="title" placeholder="Notice title" required>
       <textarea name="description" placeholder="Notice description" required></textarea>
@@ -261,7 +176,7 @@ $counts['Published'] = count($published);
       </div>
       <label for="exp_date">Expiry date</label>
       <input type="date" id="exp_date" name="exp_date" min="<?php echo $today; ?>" required>
-      <button type="submit" name="add_notice">Add Notice</button>
+      <button type="submit" name="add_notice">Publish Notice</button>
     </form>
   </div>
 
@@ -270,7 +185,7 @@ $counts['Published'] = count($published);
     <?php if (empty($pending)): ?>
       <p class="empty">No notices waiting for review.</p>
     <?php else: ?>
-      <table>
+      <div class="table-wrap"><table>
         <tr><th>Title</th><th>Category</th><th>Submitted By</th><th>Actions</th></tr>
         <?php foreach ($pending as $n): ?>
         <tr>
@@ -278,13 +193,17 @@ $counts['Published'] = count($published);
               <span class="tag"><?php echo htmlspecialchars($n['priority']); ?></span></td>
           <td><?php echo htmlspecialchars($n['category']); ?></td>
           <td><?php echo htmlspecialchars($n['submitted_by']); ?></td>
-          <td class="actions">
-            <a class="btn" href="review_notices.php?action=approve&id=<?php echo $n['id']; ?>">Approve</a>
-            <a class="btn btn-reject" href="review_notices.php?action=reject&id=<?php echo $n['id']; ?>">Reject</a>
+          <td>
+            <a class="btn btn-sm" href="review_notices.php?action=approve&id=<?php echo $n['id']; ?>">Approve</a>
+            <form class="reject-form" method="POST" action="review_notices.php">
+              <input type="hidden" name="id" value="<?php echo $n['id']; ?>">
+              <input type="text" name="reason" placeholder="Reason for rejecting" maxlength="255" required>
+              <button type="submit" name="reject_notice" class="btn-sm btn-reject">Reject</button>
+            </form>
           </td>
         </tr>
         <?php endforeach; ?>
-      </table>
+      </table></div>
     <?php endif; ?>
   </div>
 
@@ -293,7 +212,7 @@ $counts['Published'] = count($published);
     <?php if (empty($approved)): ?>
       <p class="empty">Nothing is ready to publish right now.</p>
     <?php else: ?>
-      <table>
+      <div class="table-wrap"><table>
         <tr><th>Title</th><th>Category</th><th>Expiry date &amp; Publish</th></tr>
         <?php foreach ($approved as $n): ?>
         <?php
@@ -316,7 +235,7 @@ $counts['Published'] = count($published);
           </td>
         </tr>
         <?php endforeach; ?>
-      </table>
+      </table></div>
     <?php endif; ?>
   </div>
 
@@ -325,7 +244,7 @@ $counts['Published'] = count($published);
     <?php if (empty($published)): ?>
       <p class="empty">No notices published yet.</p>
     <?php else: ?>
-      <table>
+      <div class="table-wrap"><table>
         <tr><th>Title</th><th>Category</th><th>Published</th><th>Expires</th><th>Actions</th></tr>
         <?php foreach ($published as $n): ?>
         <tr>
@@ -334,11 +253,11 @@ $counts['Published'] = count($published);
           <td><?php echo htmlspecialchars($n['pub_date']); ?></td>
           <td><?php echo htmlspecialchars($n['exp_date']); ?></td>
           <td class="actions">
-            <a class="btn btn-secondary" href="review_notices.php?action=delete&id=<?php echo $n['id']; ?>" onclick="return confirm('Delete this notice?');">Delete</a>
+            <a class="btn btn-sm btn-outline-danger" href="review_notices.php?action=delete&id=<?php echo $n['id']; ?>" onclick="return confirm('Delete this notice?');">Delete</a>
           </td>
         </tr>
         <?php endforeach; ?>
-      </table>
+      </table></div>
     <?php endif; ?>
   </div>
 
@@ -347,19 +266,20 @@ $counts['Published'] = count($published);
     <?php if (empty($rejected)): ?>
       <p class="empty">No rejected notices.</p>
     <?php else: ?>
-      <table>
-        <tr><th>Title</th><th>Category</th><th>Submitted By</th><th>Actions</th></tr>
+      <div class="table-wrap"><table>
+        <tr><th>Title</th><th>Category</th><th>Submitted By</th><th>Reason</th><th>Actions</th></tr>
         <?php foreach ($rejected as $n): ?>
         <tr>
           <td><?php echo htmlspecialchars($n['title']); ?></td>
           <td><?php echo htmlspecialchars($n['category']); ?></td>
           <td><?php echo htmlspecialchars($n['submitted_by']); ?></td>
+          <td><?php echo htmlspecialchars($n['rejection_reason'] ?? '—'); ?></td>
           <td class="actions">
-            <a class="btn btn-secondary" href="review_notices.php?action=delete&id=<?php echo $n['id']; ?>" onclick="return confirm('Delete this notice?');">Delete</a>
+            <a class="btn btn-sm btn-outline-danger" href="review_notices.php?action=delete&id=<?php echo $n['id']; ?>" onclick="return confirm('Delete this notice?');">Delete</a>
           </td>
         </tr>
         <?php endforeach; ?>
-      </table>
+      </table></div>
     <?php endif; ?>
   </div>
 
