@@ -27,7 +27,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $result = mysqli_stmt_get_result($stmt);
         $row = mysqli_fetch_assoc($result);
 
-        if ($row && $row['password'] === $password) {
+        // Compare the typed password with the stored hash
+        if ($row && password_verify($password, $row['password'])) {
             $_SESSION['username'] = $row['username'];
             $_SESSION['email']    = $email;
             $_SESSION['role']     = $row['role'];
@@ -52,95 +53,24 @@ $loggedIn = isset($_SESSION['username']);
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Faculty Notice Board - Login</title>
-<style>
-  body{
-    font-family:'Segoe UI', Arial, sans-serif;
-    background:#EFF5FB;
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    height:100vh;
-    margin:0;
-    color:#1B3A57;
-  }
-  .box{
-    background:#fff;
-    border:1px solid #AFC9E3;
-    padding:30px;
-    border-radius:18px;
-    box-shadow:0 8px 30px rgba(23,59,87,0.15);
-    width:300px;
-  }
-  h2{
-    text-align:center;
-    margin-top:0;
-    color:#1B3A57;
-  }
-  label{
-    display:block;
-    margin-bottom:5px;
-    font-size:14px;
-    color:#4A6C8C;
-  }
-  input[type=email], input[type=password]{
-    width:100%;
-    padding:10px 12px;
-    margin-bottom:15px;
-    border:1px solid #AFC9E3;
-    border-radius:10px;
-    box-sizing:border-box;
-    font-size:14px;
-    color:#1B3A57;
-  }
-  button{
-    width:100%;
-    padding:11px;
-    background:#5B8DBE;
-    color:#fff;
-    border:none;
-    border-radius:10px;
-    cursor:pointer;
-    font-size:14px;
-    font-weight:600;
-  }
-  button:hover{
-    background:#4574A0;
-  }
-  .error{
-    color:#C0522D;
-    background:#FBEAE3;
-    padding:10px;
-    border-radius:10px;
-    font-size:13px;
-    margin-bottom:15px;
-  }
-  .welcome{
-    text-align:center;
-  }
-  .welcome p{
-    font-size:15px;
-    color:#4A6C8C;
-  }
-  .welcome a{
-    display:inline-block;
-    margin-top:10px;
-    color:#5B8DBE;
-    text-decoration:none;
-    font-weight:700;
-  }
-  .hint{
-    font-size:12px;
-    color:#8FA9C4;
-    text-align:center;
-    margin-top:10px;
-  }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="auth">
 
 <div class="box">
-  <h2>Login</h2>
+  <div class="auth-brand">
+    <span class="logo">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 3C8.5 3 6 5.5 6 9v3.5L4.5 15h15L18 12.5V9c0-3.5-2.5-6-6-6z" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M9.5 18a2.5 2.5 0 0 0 5 0" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>
+    </span>
+    <span>Faculty Notice Board</span>
+  </div>
+  <h2>Welcome back</h2>
+  <p class="sub">Log in to see the latest notices.</p>
 
   <?php if ($loggedIn): ?>
 
@@ -176,11 +106,14 @@ $loggedIn = isset($_SESSION['username']);
       <button type="submit">Log in</button>
     </form>
 
+    <p class="foot"><a href="forgot_password.php">Forgot your password?</a></p>
+
     <p class="hint">
-      Try: academic1@example.com /nonacademic1@example.com /student1@example.com /admin1@example.com<br>
-      Password: pass123
+      Demo login: <strong>admin1@example.com</strong><br>
+      (or academic1, nonacademic1, student1)<br>
+      Password: <strong>pass123</strong>
     </p>
-    <p class="hint"><a href="signup.php">Create an account</a></p>
+    <p class="foot">New here? <a href="signup.php">Create an account</a></p>
 
   <?php endif; ?>
 </div>
