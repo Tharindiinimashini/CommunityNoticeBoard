@@ -18,6 +18,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = "Please fill in every field.";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = "Please enter a valid email address.";
+    } elseif (!in_array($role, ['Academic Staff', 'Non-Academic Staff', 'Student'])) {
+        // Admin cannot be chosen at sign up
+        $error = "Please choose a valid role.";
+    } elseif ($role !== 'Student' && substr($email, -6) !== '.ac.lk') {
+        // Staff must use a university email (ends with .ac.lk)
+        $error = "Staff must use a valid university email address (ending in .ac.lk).";
+    } elseif (strlen($password) < 6 || strlen($password) > 50) {
+        // Password length limit
+        $error = "Password must be between 6 and 50 characters.";
     } elseif ($password !== $confirm) {
         $error = "Passwords do not match.";
     } else {
@@ -30,8 +39,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (mysqli_fetch_assoc($result)) {
             $error = "That email or username is already registered.";
         } else {
+            // Save a hashed password, never the plain text
+            $hash = password_hash($password, PASSWORD_DEFAULT);
             $insert = mysqli_prepare($conn, "INSERT INTO users (username, email, password, role) VALUES (?, ?, ?, ?)");
-            mysqli_stmt_bind_param($insert, "ssss", $username, $email, $password, $role);
+            mysqli_stmt_bind_param($insert, "ssss", $username, $email, $hash, $role);
 
             // Only show success if the row actually saved
             if (mysqli_stmt_execute($insert)) {
@@ -47,100 +58,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Faculty Notice Board - Sign Up</title>
-<style>
-  body{
-    font-family:'Segoe UI', Arial, sans-serif;
-    background:#EFF5FB;
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    height:100vh;
-    margin:0;
-    color:#1B3A57;
-  }
-  .box{
-    background:#fff;
-    border:1px solid #AFC9E3;
-    padding:30px;
-    border-radius:18px;
-    box-shadow:0 8px 30px rgba(23,59,87,0.15);
-    width:300px;
-  }
-  h2{
-    text-align:center;
-    margin-top:0;
-    color:#1B3A57;
-  }
-  label{
-    display:block;
-    margin-bottom:5px;
-    font-size:14px;
-    color:#4A6C8C;
-  }
-  input[type=text], input[type=email], input[type=password], select{
-    width:100%;
-    padding:10px 12px;
-    margin-bottom:15px;
-    border:1px solid #AFC9E3;
-    border-radius:10px;
-    box-sizing:border-box;
-    font-size:14px;
-    color:#1B3A57;
-  }
-  button{
-    width:100%;
-    padding:11px;
-    background:#5B8DBE;
-    color:#fff;
-    border:none;
-    border-radius:10px;
-    cursor:pointer;
-    font-size:14px;
-    font-weight:600;
-  }
-  button:hover{
-    background:#4574A0;
-  }
-  .error{
-    color:#C0522D;
-    background:#FBEAE3;
-    padding:10px;
-    border-radius:10px;
-    font-size:13px;
-    margin-bottom:15px;
-  }
-  .success{
-    text-align:center;
-  }
-  .success p{
-    font-size:15px;
-    color:#4A6C8C;
-  }
-  .success a{
-    display:inline-block;
-    margin-top:10px;
-    color:#5B8DBE;
-    text-decoration:none;
-    font-weight:700;
-  }
-  .foot{
-    text-align:center;
-    font-size:13px;
-    margin-top:10px;
-    color:#4A6C8C;
-  }
-  .foot a{
-    color:#5B8DBE;
-    text-decoration:none;
-    font-weight:700;
-  }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="auth">
 
 <div class="box">
-  <h2>Sign Up</h2>
+  <div class="auth-brand">
+    <span class="logo">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 3C8.5 3 6 5.5 6 9v3.5L4.5 15h15L18 12.5V9c0-3.5-2.5-6-6-6z" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M9.5 18a2.5 2.5 0 0 0 5 0" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>
+    </span>
+    <span>Faculty Notice Board</span>
+  </div>
+  <h2>Create your account</h2>
+  <p class="sub">Join the notice board in a few seconds.</p>
 
   <?php if ($success): ?>
 
@@ -167,11 +102,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <option value="Academic Staff">Academic Staff</option>
         <option value="Non-Academic Staff">Non-Academic Staff</option>
         <option value="Student">Student</option>
-        <option value="Admin">Admin</option>
       </select>
+      <p class="hint">Staff must sign up with a university email address (ending in .ac.lk).</p>
 
       <label for="password">Password</label>
       <input type="password" id="password" name="password">
+      <p class="hint">Password must be 6 to 50 characters.</p>
 
       <label for="confirm">Confirm Password</label>
       <input type="password" id="confirm" name="confirm">
