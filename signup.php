@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = "Please fill in every field.";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = "Please enter a valid email address.";
-    } elseif (!in_array($role, ['Academic Staff', 'Non-Academic Staff', 'Student'])) {
+    } elseif (!in_array($role, ['Staff','Student'])) {
         // Admin cannot be chosen at sign up
         $error = "Please choose a valid role.";
     } elseif ($role !== 'Student' && substr($email, -6) !== '.ac.lk') {
@@ -99,11 +99,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
       <label for="role">I am</label>
       <select id="role" name="role">
-        <option value="Academic Staff">Academic Staff</option>
-        <option value="Non-Academic Staff">Non-Academic Staff</option>
+        <option value="Staff">Staff</option>
         <option value="Student">Student</option>
       </select>
-      <p class="hint">Staff must sign up with a university email address (ending in .ac.lk).</p>
+      <p class="hint">Staff must sign up with a university email address</p>
 
       <label for="password">Password</label>
       <input type="password" id="password" name="password">
