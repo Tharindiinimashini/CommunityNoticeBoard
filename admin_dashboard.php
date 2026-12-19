@@ -10,9 +10,6 @@ if (!isset($_SESSION['username']) || $_SESSION['role'] !== 'Admin') {
 
 $today = date('Y-m-d');
 
-// Number of notices waiting for review (shown as a badge on the Approvals card)
-$pending = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) AS c FROM notices WHERE status='Pending'"))['c'];
-
 // Archived = published notices whose expiry date has passed
 $archivedCount = 0;
 $r = mysqli_query($conn, "SELECT exp_date FROM notices WHERE status='Published'");
@@ -48,10 +45,7 @@ $userCount = $userCountRow['c'];
     <a class="nav-card" href="review_notices.php">
       <div class="icon-badge">✅</div>
       <h3>Notice Approval &amp; Publishing</h3>
-      <p>Review pending submissions, approve or reject them, and publish approved notices to the board.</p>
-      <?php if ($pending > 0): ?>
-        <span class="badge"><?php echo $pending; ?> waiting</span>
-      <?php endif; ?>
+      <p>Review submissions, approve or reject them, and publish approved notices to the board.</p>
     </a>
 
     <a class="nav-card" href="view_notices.php">
