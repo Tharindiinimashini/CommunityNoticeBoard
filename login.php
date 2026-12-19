@@ -35,10 +35,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($row['role'] === 'Admin') {
                 header("Location: admin_dashboard.php");
-            } elseif ($row['role'] === 'Academic Staff' || $row['role'] === 'Non-Academic Staff') {
-                header("Location: staff_dashboard.php");
             } else {
-                header("Location: view_notices.php");
+                // Staff and students both land on their dashboard (they can submit notices)
+                header("Location: staff_dashboard.php");
             }
             exit;
         } else {
@@ -80,10 +79,8 @@ $loggedIn = isset($_SESSION['username']);
       <?php
         if ($_SESSION['role'] === 'Admin') {
             $dash = 'admin_dashboard.php';
-        } elseif ($_SESSION['role'] === 'Academic Staff' || $_SESSION['role'] === 'Non-Academic Staff') {
-            $dash = 'staff_dashboard.php';
         } else {
-            $dash = 'view_notices.php';
+            $dash = 'staff_dashboard.php';
         }
       ?>
       <a href="<?php echo $dash; ?>">Go to my dashboard</a><br>
@@ -108,11 +105,7 @@ $loggedIn = isset($_SESSION['username']);
 
     <p class="foot"><a href="forgot_password.php">Forgot your password?</a></p>
 
-    <p class="hint">
-      Demo login: <strong>admin1@example.com</strong><br>
-      (or academic1, nonacademic1, student1)<br>
-      Password: <strong>pass123</strong>
-    </p>
+    
     <p class="foot">New here? <a href="signup.php">Create an account</a></p>
 
   <?php endif; ?>
